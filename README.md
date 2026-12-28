@@ -7,7 +7,7 @@ QuietTags opens your site in a real browser, once as an ordinary visitor and onc
 It runs on production, on staging behind a password, and on localhost. Nothing you test is sent to us.
 
 ```bash
-npx --allow-git=root github:quiettags/quiettags yoursite.com
+npx quiettags yoursite.com
 ```
 
 ```
@@ -27,12 +27,12 @@ npx --allow-git=root github:quiettags/quiettags yoursite.com
   ✓ Pinterest Tag
 ```
 
-You need Node 20 or newer and Google Chrome (or Chromium, Edge or Brave). There are no other dependencies. The command gets the tool from this repository, and npm 12 does that only with `--allow-git=root`.
+You need Node 20 or newer and Google Chrome (or Chromium, Edge or Brave). There are no other dependencies.
 
 ## Write the fix, and prove it works
 
 ```bash
-npx --allow-git=root github:quiettags/quiettags yoursite.com --fix quiet.js
+npx quiettags yoursite.com --fix quiet.js
 ```
 
 This writes a short, readable script that keeps the loud tags quiet for visitors who opted out. It then opens your pages again with the script in place, so you know the result before you change anything. Paste it as the first script in `<head>`.
@@ -44,7 +44,7 @@ Treat it as a stopgap. The lasting fix is to change each tag where it is loaded,
 Save your change as a version in Google Tag Manager without publishing it. Under Versions, choose More Actions, then Share Preview, and copy the link.
 
 ```bash
-npx --allow-git=root github:quiettags/quiettags yoursite.com --gtm-draft "https://..."
+npx quiettags yoursite.com --gtm-draft "https://..."
 ```
 
 This opens your live site with the draft in place of the published container. Your visitors still get the published one. The link opens your draft for anyone who has it, so keep it private. QuietTags sends it to Google and to nobody else, and leaves it out of every result.
@@ -75,7 +75,7 @@ Private headers, cookies and passwords go to the site you are testing and never 
 Any other pipeline works the same way:
 
 ```bash
-npx --allow-git=root github:quiettags/quiettags https://staging.yoursite.com --pages 5 --env staging --fail-on loud
+npx quiettags https://staging.yoursite.com --pages 5 --env staging --fail-on loud
 ```
 
 The machine needs Node 20 or newer and Chrome, Chromium, Edge or Brave. In a container, Chrome often can’t start its sandbox. If you trust the pages you are testing, set `QUIETTAGS_NO_SANDBOX=1`.
@@ -107,7 +107,7 @@ The machine needs Node 20 or newer and Chrome, Chromium, Edge or Brave. In a con
 | `--inject file.js` | Test your own script the same way |
 | `--upload` | Add the result to your [evidence log](https://quiettags.com/pricing) |
 
-Test a list of sites with `npx --allow-git=root github:quiettags/quiettags batch sites.txt --out results.csv`. It ends with totals that name no site: how many kept sending, which tags, and what loaded them. Add `--json totals.json` to keep them, `--polite` to skip sites whose `robots.txt` turns robots away, and `--at-once 1` on a small machine.
+Test a list of sites with `npx quiettags batch sites.txt --out results.csv`. It ends with totals that name no site: how many kept sending, which tags, and what loaded them. Add `--json totals.json` to keep them, `--polite` to skip sites whose `robots.txt` turns robots away, and `--at-once 1` on a small machine.
 
 ## What the results mean
 
