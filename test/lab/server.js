@@ -35,7 +35,7 @@ const containers = {
 };
 
 // Versions nobody has published yet. Google hands these out only with the right key.
-export const DRAFT = { auth: 'dr4ft-K3y_000', preview: 'env-7' };
+export const DRAFT = { auth: 'dr4ft-K3y_000', preview: '8' };
 const drafts = {
   'GTM-LOUD001': containers['GTM-GOOD001'].replace('"version":"7"', '"version":"8"'),
   'GTM-GOOD001': containers['GTM-LOUD001'].replace('"version":"7"', '"version":"8"'),
@@ -43,7 +43,7 @@ const drafts = {
 const container = (q) => {
   if (!q.has('gtm_auth') && !q.has('gtm_preview')) return ['text/javascript', containers[q.get('id')] || ''];
   const right = q.get('gtm_auth') === DRAFT.auth && q.get('gtm_preview') === DRAFT.preview;
-  return right && drafts[q.get('id')] ? ['text/javascript', drafts[q.get('id')]] : [404, 'text/html', '<title>Error 404 (Not Found)!!1</title>'];
+  return right && drafts[q.get('id')] ? ['text/javascript', drafts[q.get('id')]] : [403, 'text/html', '<title>Error 403 (Forbidden)!!1</title>'];
 };
 
 /* ---------- Pieces of pretend websites ---------- */

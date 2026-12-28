@@ -41,7 +41,7 @@ Treat it as a stopgap. The lasting fix is to change each tag where it is loaded,
 
 ## Test a Tag Manager change before you publish it
 
-Save your change as a version in Google Tag Manager without publishing it. Under Versions, choose More Actions, then Share Preview, and copy the link.
+Save your change as a version in Google Tag Manager without publishing it. Under Versions, press the three dots at the end of its row, choose Share Preview, and copy the link.
 
 ```bash
 npx quiettags yoursite.com --gtm-draft "https://..."

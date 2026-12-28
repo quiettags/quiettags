@@ -10,7 +10,8 @@ import { previewFix, scan } from '../src/scan.js';
 import { DRAFT } from './lab/server.js';
 import { openLab, outcomes } from './lab/run.js';
 
-const linkTo = (container, auth = DRAFT.auth) => `https://tagassistant.google.com/#/?id=${container}&url=https%3A%2F%2Floud.test%2F&gtm_auth=${auth}&gtm_preview=${DRAFT.preview}&gtm_debug=x`;
+// The form of the link that Tag Manager gave out under Versions, Share Preview, on December 28, 2026.
+const linkTo = (container, auth = DRAFT.auth) => `https://tagassistant.google.com/#source=TAG_MANAGER&id=${container}&canonical_id=100000001&gtm_auth=${auth}&gtm_preview=${DRAFT.preview}&url=https%3A%2F%2Floud.test%2F`;
 
 test('a preview link is read in every form people paste', () => {
   const want = { container: 'GTM-ABC1234', auth: 'aB3_-xYz901', preview: 'env-12' };
@@ -20,6 +21,9 @@ test('a preview link is read in every form people paste', () => {
     "<script>…'https://www.googletagmanager.com/gtm.js?id='+i+dl+ '&gtm_auth=aB3_-xYz901&gtm_preview=env-12&gtm_cookies_win=x';})(window,document,'script','dataLayer','GTM-ABC1234');</script>",
     '<iframe src="https://www.googletagmanager.com/ns.html?id=GTM-ABC1234&amp;gtm_auth=aB3_-xYz901&amp;gtm_preview=env-12&amp;gtm_cookies_win=x">',
   ]) assert.deepEqual(readDraft(text), want, text);
+  // A version has a plain number, and only an environment has “env-” in front of it. Google answers 404 to the wrong one.
+  const version = 'https://tagassistant.google.com/#source=TAG_MANAGER&id=GTM-ABC1234&canonical_id=100000001&gtm_auth=aB3_-xYz901&gtm_preview=3';
+  for (const text of [version, `${version}&url=https%3A%2F%2Fshop.example%2F`, encodeURIComponent(version)]) assert.deepEqual(readDraft(text), { ...want, preview: '3' }, text);
   for (const text of ['', undefined, 'https://tagmanager.google.com/#/container/accounts/1/containers/2/versions/3', 'GTM-ABC1234', '%E0%A4%A']) assert.throws(() => readDraft(text), /isn’t a Tag Manager preview link/);
 });
 
@@ -41,7 +45,7 @@ test('drafts', { concurrency: true, timeout: 60000 }, async (t) => {
       assert.deepEqual(outcomes(was), { meta: 'loud', tiktok: 'loud', 'google-ads': 'loud', pinterest: 'loud' });
       assert.deepEqual(outcomes(r), { meta: 'loud', tiktok: 'quiet', 'google-ads': 'quiet', pinterest: 'loud' });
       assert.equal(r.environment, 'draft'); assert.equal(r.signalSent, true);
-      assert.deepEqual(r.draft, { container: 'GTM-LOUD001', preview: 'env-7' });
+      assert.deepEqual(r.draft, { container: 'GTM-LOUD001', preview: '8' });
       assert.deepEqual([was.containers, r.containers], [[{ id: 'GTM-LOUD001', version: '7' }], [{ id: 'GTM-LOUD001', version: '8' }]]);
       assert.equal(was.draft, null); assert.equal(was.environment, 'production');
       assert.ok(!JSON.stringify(r).includes(DRAFT.auth), 'the key stays out of the result');
@@ -81,7 +85,7 @@ test('drafts', { concurrency: true, timeout: 60000 }, async (t) => {
           cli(['https://quiet.test/', '--gtm-draft', 'https://tagmanager.google.com/']),
           cli(['batch', 'sites.txt', '--gtm-draft', linkTo('GTM-GOOD001')]),
         ]);
-        assert.equal(good.code, 1, good.out); assert.match(good.out, /draft env-7 of GTM-GOOD001/);
+        assert.equal(good.code, 1, good.out); assert.match(good.out, /draft version 8 of GTM-GOOD001/);
         assert.ok(!(good.out + readFileSync(join(dir, 'r.json'), 'utf8')).includes(DRAFT.auth));
         assert.equal(bad.code, 2); assert.match(bad.out, /isn’t a Tag Manager preview link/);
         assert.equal(list.code, 2); assert.match(list.out, /one site at a time/);

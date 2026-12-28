@@ -1,6 +1,6 @@
 {
   "name": "quiettags",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Test that ad tags stop when a visitor opts out with Global Privacy Control. Runs on production, staging and localhost.",
   "type": "module",
   "bin": { "quiettags": "bin/quiettags.js" },

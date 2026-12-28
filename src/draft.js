@@ -5,6 +5,7 @@ const containerOf = (address) => { const url = new URL(address); return /\/gtm\.
 
 /**
  * Read a preview link, or the snippet of an environment. Its key opens the draft, so the key never goes into a result.
+ * The link of a version says gtm_preview=3, and the snippet of an environment says gtm_preview=env-3. They aren’t the same draft.
  * @returns {{ container: string, auth: string, preview: string }}
  */
 export function readDraft(text) {
@@ -12,7 +13,7 @@ export function readDraft(text) {
   for (let i = 0; i < 3 && /%[0-9a-f]{2}/i.test(link); i++) { try { link = decodeURIComponent(link); } catch { break; } }
   const container = link.match(/\bGTM-[A-Z0-9]{4,12}\b/)?.[0];
   const auth = link.match(/\bgtm_auth=([\w-]{8,100})/)?.[1];
-  const preview = link.match(/\bgtm_preview=(env-\d{1,9})\b/)?.[1];
+  const preview = link.match(/\bgtm_preview=((?:env-)?\d{1,9})\b/)?.[1];
   if (!container || !auth || !preview) throw new Error('That isn’t a Tag Manager preview link. It should contain a container ID (GTM-…), gtm_auth and gtm_preview.');
   return { container, auth, preview };
 }

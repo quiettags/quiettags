@@ -23,7 +23,7 @@ export function containerText(r) {
   const all = (r.containers || []).map((c) => `${c.id} ${/^\d+$/.test(c.version) ? `version ${c.version}` : 'draft'}`);
   return r.draft && !all.length ? `${r.draft.container} draft` : all.join(', ');
 }
-const environment = (r) => [r.device, r.draft ? `draft ${r.draft.preview} of ${r.draft.container}` : r.environment, r.location && `from ${r.location}`].filter(Boolean).join(', ');
+const environment = (r) => [r.device, r.draft ? `draft ${/^\d/.test(r.draft.preview) ? 'version ' : ''}${r.draft.preview} of ${r.draft.container}` : r.environment, r.location && `from ${r.location}`].filter(Boolean).join(', ');
 
 export function toTerminal(r, { color = true } = {}) {
   const paint = (name, text) => (color ? `\x1b[${CODES[name]}m${text}\x1b[0m` : text);
