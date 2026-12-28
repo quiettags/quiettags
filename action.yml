@@ -1,5 +1,5 @@
 name: QuietTags
-description: Fail a build when ad tags keep sending data after a visitor opts out with Global Privacy Control.
+description: Fail a build when ad tags and pixels keep sending data after a visitor opts out with Global Privacy Control (GPC).
 author: QuietTags
 branding:
   icon: volume-x
