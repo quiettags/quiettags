@@ -1,0 +1,60 @@
+name: QuietTags
+description: Fail a build when ad tags keep sending data after a visitor opts out with Global Privacy Control.
+author: QuietTags
+branding:
+  icon: volume-x
+  color: orange
+inputs:
+  url:
+    description: The address to test. A staging or preview address is fine.
+    required: true
+  pages:
+    description: How many pages to test, picked for variety.
+    default: '1'
+  paths:
+    description: Extra pages to test, one per line, such as /checkout.
+    default: ''
+  fail-on:
+    description: When to fail the build. One of loud, limited or never.
+    default: loud
+  environment:
+    description: A label for the result, such as staging.
+    default: ''
+  header:
+    description: 'A header sent to your own site only, such as "x-vercel-protection-bypass: your-secret".'
+    default: ''
+  gtm-draft:
+    description: The preview link of a Google Tag Manager version that isn't published yet. The test uses it in place of the live one. Keep it in a secret.
+    default: ''
+  token:
+    description: Optional. A QuietTags token, to add the result to your evidence log.
+    default: ''
+outputs:
+  report:
+    description: Path of the JSON result.
+    value: ${{ steps.test.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: test
+      shell: bash
+      env:
+        QT_URL: ${{ inputs.url }}
+        QT_PAGES: ${{ inputs.pages }}
+        QT_PATHS: ${{ inputs.paths }}
+        QT_FAIL_ON: ${{ inputs.fail-on }}
+        QT_ENV: ${{ inputs.environment }}
+        QT_HEADER: ${{ inputs.header }}
+        QT_GTM_DRAFT: ${{ inputs.gtm-draft }}
+        QUIETTAGS_TOKEN: ${{ inputs.token }}
+        QT_BIN: ${{ github.action_path }}/bin/quiettags.js
+        QT_REPORT: ${{ runner.temp }}/quiettags.json
+      run: |
+        args=("$QT_URL" --pages "$QT_PAGES" --fail-on "$QT_FAIL_ON" --json "$QT_REPORT")
+        while IFS= read -r path; do [ -n "$path" ] && args+=(--path "$path"); done <<< "$QT_PATHS"
+        [ -n "$QT_ENV" ] && args+=(--env "$QT_ENV")
+        [ -n "$QT_HEADER" ] && args+=(--header "$QT_HEADER")
+        [ -n "$QT_GTM_DRAFT" ] && args+=(--gtm-draft "$QT_GTM_DRAFT")
+        [ -n "$QUIETTAGS_TOKEN" ] && args+=(--upload)
+        echo "report=$QT_REPORT" >> "$GITHUB_OUTPUT"
+        node "$QT_BIN" "${args[@]}"

@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Plain pixels: AppLovin Axon</title>
+<!-- On a page of its own, because it contacts Google too, and that would blur what the Google Ads pixel does.
+     The code: https://support.axon.ai/en/growth/promoting-your-websites/axon-pixel-integration/axon-pixel-native-js -->
+<script>
+var AXON_EVENT_KEY="00000000-0000-4000-8000-000000000000";
+!function(e,r){var t=["https://s.axon.ai/pixel.js"];if(!e.axon){var a=e.axon=function(){a.performOperation?a.performOperation.apply(a,arguments):a.operationQueue.push(arguments)};a.operationQueue=[],a.ts=Date.now(),a.eventKey=AXON_EVENT_KEY;for(var n=r.getElementsByTagName("script")[0],o=0;o<t.length;o++){var i=r.createElement("script");i.async=!0,i.src=t[o],n.parentNode.insertBefore(i,n)}}}(window,document);
+axon("init");
+</script></head><body><h1>Plain pixels: AppLovin Axon</h1><p>The pixel as its maker gives it out, with a made-up key.</p><p style="height:2000px"></p></body></html>

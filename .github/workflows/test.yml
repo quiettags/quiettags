@@ -1,0 +1,42 @@
+# Runs every test on Linux, and the Action itself against a small page.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Serve a page without ad tags
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          echo '<!doctype html><html lang="en"><title>Quiet page</title><h1>Quiet page</h1></html>' > "$RUNNER_TEMP/site/index.html"
+          python3 -m http.server 8099 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" &
+          for _ in $(seq 20); do curl -fs http://127.0.0.1:8099/ >/dev/null && break; sleep 0.5; done
+      - id: quiettags
+        uses: ./
+        with:
+          url: http://127.0.0.1:8099/
+          environment: workflow
+      - run: jq -e '.verdict.state == "clean"' "${{ steps.quiettags.outputs.report }}"

@@ -1,0 +1,16 @@
+{
+  "name": "quiettags",
+  "version": "1.0.0",
+  "description": "Test that ad tags stop when a visitor opts out with Global Privacy Control. Runs on production, staging and localhost.",
+  "type": "module",
+  "bin": { "quiettags": "bin/quiettags.js" },
+  "exports": { ".": "./src/index.js" },
+  "files": ["bin", "src", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test --test-reporter=spec test/*.test.js" },
+  "keywords": ["gpc", "global-privacy-control", "ccpa", "cpra", "opt-out", "privacy", "consent", "tag-manager", "testing", "ci"],
+  "homepage": "https://quiettags.com",
+  "repository": { "type": "git", "url": "git+https://github.com/quiettags/quiettags.git" },
+  "bugs": "https://github.com/quiettags/quiettags/issues",
+  "license": "MIT"
+}
