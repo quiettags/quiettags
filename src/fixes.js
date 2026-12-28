@@ -4,9 +4,8 @@ import { kindText } from './format.js';
 export const SIGNAL_CHECK = 'navigator.globalPrivacyControl === true';
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-export const GTM_VARIABLE = `function () {
-  return navigator.globalPrivacyControl === true;
-}`;
+/** The name to enter in a “JavaScript Variable”. A “Custom JavaScript” variable stays undefined where a security policy forbids eval: https://developers.google.com/tag-platform/security/guides/csp */
+export const GTM_VARIABLE = 'navigator.globalPrivacyControl';
 
 // In some states Google's tag marks its requests by itself, but not in California (research/google-by-state.js). https://support.google.com/google-ads/answer/9614122
 const GOOGLE_ADS = ['google-ads', 'floodlight', 'google-ad-manager'];
@@ -28,7 +27,7 @@ export function fixFor(cause, result) {
   const name = (id) => result.tags.find((t) => t.id === id)?.name || id;
   const along = cause.also?.length ? `${listed(cause.also.map((a) => name(a.id)))} ${cause.also.length === 1 ? 'comes' : 'come'} in with ${listed([...new Set(cause.also.map((a) => name(a.by)))])}, so ${cause.also.length === 1 ? 'it goes' : 'they go'} quiet too.` : null;
   const google = tags.some((t) => GOOGLE_ADS.includes(t.id));
-  const notes = [along, google ? GOOGLE_NOTE : null, google && cause.type === 'gtm' ? 'If you use consent mode for Google’s tags, leave the exception off those tags. The two don’t work well together.' : null].filter(Boolean);
+  const notes = [along, google ? GOOGLE_NOTE : null, google && cause.type === 'gtm' ? 'If you use consent mode for Google’s tags, leave the exception off those tags. The two don’t work well together.' : null, cause.type === 'gtm' ? 'Is there an exception like this already? If its variable is of the type “Custom JavaScript”, it stays empty on sites whose security policy forbids eval.' : null].filter(Boolean);
   const plan = (title, steps, extra = {}) => ({ title, steps, code: null, codeLabel: null, note: notes.join(' ') || null, ...extra });
 
   switch (cause.type) {
@@ -36,13 +35,13 @@ export function fixFor(cause, result) {
       const inside = tags.flatMap((t) => (t.cause?.container || []).map((c) => ({ ...c, name: t.name })));
       const unique = [...new Map(inside.map((c) => [c.id, c])).values()].filter((c) => c.id != null);
       return plan(`Add one exception in container ${cause.key}`, [
-        'Open Variables and add a Custom JavaScript variable named “Visitor opted out” with the code below.',
+        'Open Variables, choose New under “User-Defined Variables”, and pick “JavaScript Variable”. Name it “Visitor opted out”, and enter the line below as the “Global Variable Name”.',
         'Open Triggers and add a Custom Event trigger named “Block when opted out”. Use the event name .* and tick “Use regex matching”. Under “Some Custom Events”, set “Visitor opted out” equals true.',
         unique.length
           ? `Open these tags and, under Triggering, add “Block when opted out” as an exception: ${unique.map((c) => `${c.name} (${kindText(c.kind)}, ID ${c.id})`).join('; ')}. The ID is the number at the end of the address while a tag is open.`
           : `Open the tags for ${names} and, under Triggering, add “Block when opted out” as an exception.`,
         'Save it as a version, and test its preview link before you publish. Then publish, and run this test again.',
-      ], { code: GTM_VARIABLE, codeLabel: 'Custom JavaScript variable' });
+      ], { code: GTM_VARIABLE, codeLabel: 'Global Variable Name' });
     }
     case 'tagmanager':
       return plan(`Add a condition in ${cause.label}`, [

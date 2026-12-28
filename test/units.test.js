@@ -193,6 +193,8 @@ test('a tag brought in by another ad tag belongs to that tag\u2019s fix', () => 
   assert.equal(fix.title, 'Wrap the Criteo snippet in a check');
   assert.equal(fix.note, 'The Trade Desk and LiveRamp come in with Criteo, so they go quiet too.');
   const google = fixFor({ type: 'gtm', key: 'GTM-1', label: 'x', tags: ['google-ads'] }, { tags: [{ id: 'google-ads', name: 'Google Ads', accounts: [] }] });
+  // Tried with a real container on December 28, 2026: where a security policy forbids eval, a “Custom JavaScript” variable is empty, and the exception does nothing.
+  assert.equal(google.code, 'navigator.globalPrivacyControl'); assert.match(google.steps[0], /pick “JavaScript Variable”/); assert.match(google.note, /forbids eval/);
   assert.match(google.note, /^Google says it limits its own use/);
   // Two tags that claim to load each other must not send us round in circles.
   const loop = [tag('a', 'A', { type: 'vendor', key: 'b', label: 'B, which loads other tags' }), tag('b', 'B', { type: 'vendor', key: 'a', label: 'A, which loads other tags' })];

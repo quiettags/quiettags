@@ -20,6 +20,9 @@ test('a preview link is read in every form people paste', () => {
     `https://tagassistant.google.com/?u=${encodeURIComponent('x?id=GTM-ABC1234&gtm_auth=aB3_-xYz901&gtm_preview=env-12')}`,
     "<script>…'https://www.googletagmanager.com/gtm.js?id='+i+dl+ '&gtm_auth=aB3_-xYz901&gtm_preview=env-12&gtm_cookies_win=x';})(window,document,'script','dataLayer','GTM-ABC1234');</script>",
     '<iframe src="https://www.googletagmanager.com/ns.html?id=GTM-ABC1234&amp;gtm_auth=aB3_-xYz901&amp;gtm_preview=env-12&amp;gtm_cookies_win=x">',
+    // What “Share” in Tag Assistant gives out, and the address of its tab after a click on Preview, both on December 28, 2026.
+    'https://tagassistant.google.com/#/?id=GTM-ABC1234&url=https%3A%2F%2Fshop.example%2F%3Fgtm_debug%3D1798472716526&source=TAG_MANAGER&canonical_id=100000001&gtm_auth=aB3_-xYz901&gtm_preview=env-12',
+    'https://tagassistant.google.com/?hl=en-GB&utm_source=gtm#/?source=TAG_MANAGER&id=GTM-ABC1234&canonical_id=100000001&gtm_auth=aB3_-xYz901&gtm_preview=env-12&cb=6571575211838124',
   ]) assert.deepEqual(readDraft(text), want, text);
   // A version has a plain number, and only an environment has “env-” in front of it. Google answers 404 to the wrong one.
   const version = 'https://tagassistant.google.com/#source=TAG_MANAGER&id=GTM-ABC1234&canonical_id=100000001&gtm_auth=aB3_-xYz901&gtm_preview=3';
