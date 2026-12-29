@@ -7,12 +7,13 @@ const frames = (initiator) => {
   return out;
 };
 const clean = (url) => url.split('#')[0];
+const bare = (url) => clean(url).split('?')[0]; // some shops add ?currency=usd to their own address while the page loads: it's still the page
 
 /** The chain of files behind a request, nearest first. */
 export function chainOf(request, visit) {
   const byUrl = new Map();
   for (const r of visit.requests) if (!byUrl.has(clean(r.url))) byUrl.set(clean(r.url), r);
-  const documents = new Set(visit.requests.filter((r) => r.type === 'Document').map((r) => clean(r.url)));
+  const documents = new Set(visit.requests.filter((r) => r.type === 'Document').map((r) => bare(r.url)));
   const chain = [];
   const seen = new Set([clean(request.url)]);
   let current = request;
@@ -23,7 +24,7 @@ export function chainOf(request, visit) {
     let next = null;
     for (const f of found) {
       const key = clean(f.url);
-      const inline = documents.has(key);
+      const inline = documents.has(bare(key)) && byUrl.get(key)?.type !== 'Script';
       const id = inline ? `${key}:${f.line}` : key;
       if (seen.has(id)) continue;
       seen.add(id);
@@ -73,7 +74,7 @@ function ownerOf(step, visit, tag) {
     return { type: 'vendor', key: vendor.id, label: `${vendor.name}, which loads other tags` };
   }
   if (step.inline) {
-    const inMain = clean(url) === clean(visit.finalUrl) || clean(url) === clean(visit.url);
+    const inMain = bare(url) === bare(visit.finalUrl) || bare(url) === bare(visit.url);
     return { type: inMain ? 'inline' : 'frame', key: `${url}:${step.line}`, line: step.line, url, label: inMain ? `Script in the page’s HTML, line ${step.line}` : `Frame from ${hostOf(url)}` };
   }
   const own = siteOf(hostOf(url)) === siteOf(hostOf(visit.finalUrl));

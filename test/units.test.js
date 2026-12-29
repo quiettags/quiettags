@@ -5,7 +5,7 @@ import { VENDORS, KINDS, identify, identifyCookie, accountOf } from '../src/vend
 import { restriction, gppSections, gppOptedOut, usPrivacyOptedOut } from '../src/signals.js';
 import { outcomeOf, redact, summarize, verdictOf } from '../src/compare.js';
 import { choosePages, normalizeUrl } from '../src/scan.js';
-import { siteOf, tagsInContainer } from '../src/trace.js';
+import { causeOf, siteOf, tagsInContainer } from '../src/trace.js';
 import { guardFor } from '../src/guard.js';
 import { fixFor } from '../src/fixes.js';
 import { groupByCause } from '../src/compare.js';
@@ -199,4 +199,14 @@ test('a tag brought in by another ad tag belongs to that tag\u2019s fix', () => 
   // Two tags that claim to load each other must not send us round in circles.
   const loop = [tag('a', 'A', { type: 'vendor', key: 'b', label: 'B, which loads other tags' }), tag('b', 'B', { type: 'vendor', key: 'a', label: 'A, which loads other tags' })];
   assert.equal(groupByCause(loop).flatMap((g) => [...g.tags, ...g.also]).length, 2);
+});
+
+test('a page that changes its own address is still the page', () => {
+  const page = 'https://shop.example/'; const from = (url, line) => ({ stack: { callFrames: [{ url, lineNumber: line - 1, columnNumber: 0 }] } });
+  const script = (url, initiator) => ({ url, type: 'Script', initiator });
+  const visit = { url: page, finalUrl: page, sources: new Map([[page, 'one\ntwo\nfbq("init", "1")\nfour']]), requests: [{ url: page, type: 'Document' }, script(`${page}?load=widget.js`, from(page, 2))] };
+  const pixel = (initiator) => causeOf(script('https://connect.facebook.net/en_US/fbevents.js', initiator), visit, { id: 'meta' });
+  const moved = pixel(from(`${page}?currency=usd`, 3)); assert.equal(moved.type, 'inline'); assert.equal(moved.label, 'Script in the page\u2019s HTML, line 3'); assert.match(moved.snippet, /^fbq/);
+  assert.equal(pixel(from(page, 3)).label, moved.label);
+  assert.equal(pixel(from(`${page}?load=widget.js`, 1)).type, 'file', 'a script from the same address is a file of its own');
 });
