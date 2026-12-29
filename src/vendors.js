@@ -65,7 +65,7 @@ add('pinterest', 'Pinterest Tag', 'ads', {
   account: /[?&]tid=(\d+)/, event: /[?&]event=([^&]+)/,
 });
 add('snap', 'Snap Pixel', 'ads', {
-  send: ['tr.snapchat.com', 'tr6.snapchat.com', 'tr-shadow.snapchat.com'], load: ['sc-static.net'], cookies: ['_scid', '_scid_r', '_sctr', '_ScCbts', 'sc_at'],
+  send: ['tr.snapchat.com', 'tr6.snapchat.com', 'tr-shadow.snapchat.com'], load: ['sc-static.net', 'intg.snapchat.com'], cookies: ['_scid', '_scid_r', '_sctr', '_ScCbts', 'sc_at'],
   account: /[?&]pid=([0-9a-f-]{36})/, event: /[?&]ev=([^&]+)/,
 });
 add('linkedin', 'LinkedIn Insight Tag', 'ads', {
@@ -326,6 +326,7 @@ for (const [id, name, hosts, cookies] of [
   ['axeptio', 'Axeptio', ['axept.io', 'axeptio.eu'], ['axeptio_cookies']], ['clym', 'Clym', ['clym-sdk.net', 'clym.io'], []],
   ['civic', 'Civic Cookie Control', ['civiccomputing.com'], ['CookieControl']],
   ['datagrail', 'DataGrail', ['datagrail.io', 'consentjs.datagrailcdn.com'], []],
+  ['truevault', 'TrueVault', ['truevaultcdn.com', 'truevault.com'], []], ['consentmo', 'Consentmo', ['consentmo.com'], []], ['avada-cookie', 'Avada Cookie Bar', ['cookie.avada.io', 'cdn-cookie.avada.io'], []],
   ['google-funding-choices', 'Google Privacy & messaging', ['fundingchoicesmessages.google.com'], ['FCCDCF', 'FCNEC']],
 ]) add(id, name, 'consent', { load: hosts, cookies });
 
@@ -377,6 +378,9 @@ const normalHost = (host) => host.replace(/^((?:[a-z0-9-]+\.)*)google\.(?:com?\.
 
 const LIBRARY = /\.(?:js|mjs|css|woff2?)(?:$|\?)/i;
 
+/** Shopify passes the scripts of some apps on from its own address: cdn.shopify.com/proxy/<long number>/<host>/<path>. This is where they come from. */
+export const realAddress = (url) => url.replace(/^https:\/\/cdn\.shopify\.com\/proxy\/[0-9a-f]{32,}\/(?=[a-z0-9-]+(?:\.[a-z0-9-]+)+\/)/i, 'https://');
+
 /**
  * Work out which service a request goes to.
  * @returns {{ vendor: object, action: 'send'|'load', proxied?: boolean } | null}
@@ -385,6 +389,8 @@ export function identify(rawUrl) {
   let url;
   try { url = new URL(rawUrl); } catch { return null; }
   if (!/^(https?|wss?):$/.test(url.protocol)) return null;
+  const real = realAddress(rawUrl);
+  if (real !== rawUrl) return identify(real) || { vendor: byId.get('shopify'), action: 'load' };
   const labels = normalHost(url.hostname).split('.');
   for (let i = 0; i < labels.length - 1; i++) {
     const rules = index.get(labels.slice(i).join('.'));

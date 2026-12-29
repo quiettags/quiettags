@@ -6,7 +6,7 @@ import { KINDS, identify } from './vendors.js';
 import { guardFor, needsQuiet } from './guard.js';
 import { containersIn, draftProblem } from './draft.js';
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 export const SCHEMA = 1;
 const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
 

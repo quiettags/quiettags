@@ -57,6 +57,14 @@ test('verdicts', { concurrency: true, timeout: 60000 }, async (t) => {
       assert.equal(loud.verdict.state, 'ignored', 'a tag on an error page is still a tag'); assert.equal(loud.pages[0].status, 404);
       assert.equal(picture.verdict.reason, 'not-a-page');
     }),
+    t.test('a page that does not open is not a clean site', async () => {
+      const [refused, down] = await Promise.all(['http://127.0.0.1:47811/', 'https://down.invalid:8443/'].map((url) => scan(browser, { url })));
+      for (const r of [refused, down]) { assert.equal(r.verdict.state, 'inconclusive', r.url); assert.equal(r.verdict.reason, 'unreachable'); assert.match(r.verdict.error, /^ERR_/); assert.equal(r.verdict.headline, 'The page didn\u2019t open.'); }
+    }),
+    t.test('a page that loads itself again is quoted from the copy that ran', async () => {
+      const r = await run('currency'); const { cause } = r.tags.find((x) => x.id === 'meta');
+      assert.equal(r.verdict.state, 'ignored'); assert.equal(cause.type, 'inline'); assert.match(cause.snippet, /window\.fbq|f\.fbq/, `line ${cause.line}: ${cause.snippet}`);
+    }),
     t.test('a site with no ad tags', async () => { const r = await run('clean'); assert.equal(r.verdict.state, 'clean'); }),
     t.test('a site that blocks the test is reported as blocked, not as clean', async () => {
       const r = await run('guarded');

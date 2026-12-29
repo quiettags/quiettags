@@ -107,6 +107,8 @@ const sites = {
   'empty-frame.test': () => page('Empty Frame', `${PIXEL(QUIET_IF)}${FRAME('nothing=1')}`, FOOTER),
   // Serves its container from its own address, as sites with server-side tagging do.
   'own-host.test': (path) => (path === '/gtm.js' ? ['text/javascript', containers['GTM-LOUD001']] : page('Own Lamps', GTM('GTM-LOUD001').replace('https://www.googletagmanager.com', ''), FOOTER)),
+  // Loads its own page again with the visitor's currency. The second copy is longer, so its lines have other numbers.
+  'currency.test': (path, q) => page('Currency Lamps', q.has('currency') ? `<!-- one -->\n<!-- two -->\n<!-- three -->\n${PIXEL()}` : `<script>location.replace('/?currency=usd')</script>`, FOOTER),
   'clean.test': () => page('Clean Lamps', '', '<p>No tags here.</p>'),
   'guarded.test': () => [403, 'text/html', '<!doctype html><title>Just a moment...</title><p>Verify you are human</p>'],
 };

@@ -17,7 +17,8 @@ export const causeText = (cause) => {
   return cause.label + tags;
 };
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
-export const raceText = (race) => `It sent at ${seconds(race.sentAt)}, just before the opt-out was applied at ${seconds(race.restrictedAt)}.`;
+/** A tag that sent first and held back later. Only the two times are known, not why, so the sentence says no more than that. */
+export const raceText = (race) => `It sent without a restriction at ${seconds(race.sentAt)}. Its first restricted request came at ${seconds(race.restrictedAt)}.`;
 /** Which Tag Manager containers ran, and which version of each. */
 export function containerText(r) {
   const all = (r.containers || []).map((c) => `${c.id} ${/^\d+$/.test(c.version) ? `version ${c.version}` : 'draft'}`);
@@ -87,7 +88,7 @@ export function toCsvRow(r) {
 
 /** Where a loud tag came from, sorted by who can change it. */
 const PLACES = {
-  'a tag manager': ['gtm', 'tagmanager', 'zaraz'], 'the page’s own code': ['inline', 'file', 'wp-theme'], 'an app or plugin': ['shopify-pixel', 'shopify-app', 'wp-plugin'], 'another service on the page': ['vendor', 'embed', 'frame'],
+  'a tag manager': ['gtm', 'tagmanager', 'zaraz'], 'the page’s own code': ['inline', 'file', 'wp-theme'], 'an app or plugin': ['shopify-pixel', 'shopify-app', 'wp-plugin'], 'another service on the page': ['vendor', 'consent', 'embed', 'frame'],
 };
 const placeOf = (cause) => Object.keys(PLACES).find((place) => PLACES[place].includes(cause?.type)) || 'not traced';
 

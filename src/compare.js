@@ -127,7 +127,9 @@ const union = (sets) => [...new Set(sets.flatMap((s) => [...(s || [])]))];
  */
 export function compare(lanes) {
   const ids = union(lanes.map((l) => [...l.found.keys(), ...l.onClick]));
-  const of = (name) => lanes.filter((l) => l.visit.lane === name && !l.visit.incomplete && !l.visit.blocked && !(l.visit.error && !l.visit.requests.length));
+  // A page that never answered also made a request, the one for itself. No answer means nothing was tested, whatever the list of requests says.
+  const answered = (v) => !v.error || (v.requests.length > 0 && (v.status ?? null) !== null);
+  const of = (name) => lanes.filter((l) => l.visit.lane === name && !l.visit.incomplete && !l.visit.blocked && answered(l.visit));
   const [normal, signal] = [of('normal'), of('signal')];
   const decline = of('decline').filter((l) => l.visit.clicked);
 
@@ -148,8 +150,10 @@ export function compare(lanes) {
       const entry = source[1].slice().sort((a, b) => RANK[b.state] - RANK[a.state])[0];
       where = source[0].find((l) => l.found.get(id) === entry);
       const pick = entry.requests.find((x) => x.action === 'send' && !x.limit) || entry.requests.find((x) => x.action === 'send') || entry.requests[0];
-      cause = causeOf(pick.r, where.visit, vendor);
-      cause = containerHolding(union(all.map((e) => e.accounts)), cause, where.visit) || cause;
+      const held = (found) => containerHolding(union(all.map((e) => e.accounts)), found, where.visit) || found;
+      cause = held(causeOf(pick.r, where.visit, vendor));
+      // Some messages carry no history, for example those sent while a page closes. The tag's other requests may know where it came from.
+      if (cause.type === 'unknown') cause = held(entry.requests.filter((x) => x !== pick).map((x) => causeOf(x.r, where.visit, vendor)).find((c) => c.type !== 'unknown') || cause);
       if (cause.type === 'gtm') {
         const file = [...where.visit.sources].find(([url]) => url.includes(cause.key))?.[1];
         const hints = [...union(all.map((e) => e.accounts)), ...vendor.load.map((h) => h.split('/')[0]).filter((h) => !/^(www\.)?google/.test(h))];

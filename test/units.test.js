@@ -9,7 +9,7 @@ import { causeOf, siteOf, tagsInContainer } from '../src/trace.js';
 import { guardFor } from '../src/guard.js';
 import { fixFor } from '../src/fixes.js';
 import { groupByCause } from '../src/compare.js';
-import { survey, toCsvRow, toSurveyText } from '../src/format.js';
+import { raceText, survey, toCsvRow, toSurveyText } from '../src/format.js';
 import { shuffled } from '../research/pick-sites.js';
 
 test('every vendor has a known kind and a unique id', () => {
@@ -150,6 +150,11 @@ test('a pixel that HubSpot adds is taken out in HubSpot', () => {
   assert.match(fix.code, /globalPrivacyControl/);
 });
 
+test('a tag that held back later is described by its two times, without a guess at the reason', () => {
+  const text = raceText({ sentAt: 1040, restrictedAt: 21300 });
+  assert.equal(text, 'It sent without a restriction at 1.0 s. Its first restricted request came at 21.3 s.');
+  assert.doesNotMatch(text, /just before|applied/);
+});
 test('spreadsheet output cannot start a formula', () => {
   const row = toCsvRow({ url: '=HYPERLINK("x")', verdict: { state: 'ignored', total: 1, loud: 1, limited: 0, quiet: 0 }, tags: [], causes: [], platform: null, seconds: 1 });
   assert.ok(row.startsWith(`"'=HYPERLINK`));
@@ -201,6 +206,84 @@ test('a tag brought in by another ad tag belongs to that tag\u2019s fix', () => 
   assert.equal(groupByCause(loop).flatMap((g) => [...g.tags, ...g.also]).length, 2);
 });
 
+test('files that only pass a request on are not what loaded the tag', () => {
+  const page = 'https://shop.example/'; const cdn = `${page}cdn/`; const listener = `${cdn}shopifycloud/storefront/assets/shop_events_listener-819172a8.js`; const pixels = `${cdn}wpm/b1m.js`;
+  const at = (...files) => ({ stack: { callFrames: files.map((f) => ({ url: typeof f === 'number' ? page : f, lineNumber: (typeof f === 'number' ? f : 1) - 1, columnNumber: 0 })) } });
+  // Every file is loaded by the page itself at line 9, unless it says something else.
+  const cause = (tag, stack, loads = {}) => { const files = new Set([...stack, ...Object.keys(loads), ...Object.values(loads).flat()].filter((f) => typeof f === 'string'));
+    const visit = { url: page, finalUrl: page, sources: new Map(), requests: [{ url: page, type: 'Document' }, ...[...files].map((url) => ({ url, type: 'Script', initiator: at(...(loads[url] || [9])) }))] };
+    return causeOf({ url: 'https://tag.example/send', type: 'Fetch', initiator: at(...stack) }, visit, { id: tag }).label; };
+  const desk = 'https://js.adsrvr.org/up_loader.1.1.0.js'; const gtag = 'https://www.googletagmanager.com/gtag/js?id=AW-1'; const gtm = 'https://www.googletagmanager.com/gtm.js?id=GTM-ABC123'; const app = 'https://cdn.shopify.com/extensions/01a2/smart-preorder-97/assets/preorder.js';
+  assert.equal(cause('tradedesk', [listener, pixels, desk], { [desk]: [46] }), 'Script in the page\u2019s HTML, line 46', 'Shopify\u2019s own listeners');
+  assert.equal(cause('tradedesk', [listener, pixels, app, desk], { [desk]: [gtm] }), 'Google Tag Manager, container GTM-ABC123', 'an app that watches the network');
+  assert.equal(cause('impact', ['https://www.datadoghq-browser-agent.com/us5/v6/datadog-rum.js', listener, pixels, 'https://utt.impactcdn.com/A1.js'], { 'https://utt.impactcdn.com/A1.js': [12] }), 'Script in the page\u2019s HTML, line 12', 'an error monitor');
+  assert.equal(cause('google-ads', ['https://edge.fullstory.com/s/fs.js', 7, gtag], { [gtag]: ['https://tags.shop.example/load'] }), 'Your file load', 'a session recorder');
+  assert.equal(cause('google-ads', ['https://edge.fullstory.com/s/fs.js', gtm]), 'Google Tag Manager, container GTM-ABC123');
+  assert.equal(cause('microsoft-ads', ['https://bat.bing.com/bat.js'], { 'https://bat.bing.com/bat.js': ['https://polaris.truevaultcdn.com/static/pc/T1/polaris.js', 'https://msapp.example/uet/tracking_script'] }), 'File tracking_script from msapp.example', 'a consent tool');
+  // The tag's own code may come from the shop's own address. Then the listeners still don't count.
+  assert.equal(cause('wunderkind', ['https://edge.fullstory.com/s/fs.js', listener, pixels, 'https://wd.shop.example/8862/i.js']), 'Your file i.js');
+  // They are the right answer when they really loaded it.
+  assert.equal(cause('meta', ['https://connect.facebook.net/en_US/fbevents.js'], { 'https://connect.facebook.net/en_US/fbevents.js': [pixels] }), 'Shopify customer events (web pixel)');
+  assert.equal(cause('meta', [listener, pixels, 'https://connect.facebook.net/en_US/fbevents.js'], { 'https://connect.facebook.net/en_US/fbevents.js': [pixels] }), 'Shopify customer events (web pixel)');
+  assert.equal(cause('meta', [pixels]), 'Shopify customer events (web pixel)');
+  assert.equal(cause('google-ads', [listener, pixels, gtag], { [gtag]: [`${page}web-pixels@c5/app/web-pixel-438501463@a3/pixel.modern.js`, pixels] }), 'Shopify customer events, pixel 438501463');
+  assert.equal(cause('tapad', ['https://sc-static.net/scevent.min.js']), 'Snap Pixel, which loads other tags');
+  assert.equal(cause('microsoft-ads', ['https://www.clarity.ms/tag/abc']), 'Microsoft Clarity, which loads other tags', 'a recorder that sends to an ad company by itself');
+  // Nothing is known about the library: only a tag manager in front of it is more than a guess.
+  assert.equal(cause('tradedesk', [app, desk], { [desk]: [] }), 'Could not be traced'); assert.equal(cause('tradedesk', [gtm, desk], { [desk]: [] }), 'Google Tag Manager, container GTM-ABC123');
+});
+test('a helper is the answer only when it added the tag itself', () => {
+  const page = 'https://shop.example/'; const at = (...files) => ({ stack: { callFrames: files.map((f) => ({ url: typeof f === 'number' ? page : f, lineNumber: (typeof f === 'number' ? f : 1) - 1, columnNumber: 0 })) } });
+  const cause = (tag, loads, { html = null, finalUrl = page, stack = null } = {}) => { const [first] = Object.keys(loads);
+    const visit = { url: page, finalUrl, sources: new Map(html ? [[page, html]] : []), requests: [{ url: page, type: 'Document' }, ...Object.entries(loads).map(([url, files]) => ({ url, type: 'Script', initiator: at(...files) }))] };
+    return causeOf({ url: 'https://tag.example/send', type: 'Image', initiator: at(...(stack || [first])) }, visit, { id: tag }); };
+  const pixel = 'https://connect.facebook.net/en_US/fbevents.js'; const bar = 'https://cdn-cookie.avada.io/scripttag/avada-cookies-bar-main.min.js'; const features = `${page}cdn/shopifycloud/storefront/assets/storefront/load_feature-ed94.js`;
+  // The bar runs the pixel's code itself, and the traces behind it only show how the bar was loaded.
+  const released = cause('meta', { [pixel]: ['', bar, features, 5762, 5765], [bar]: [features, 5762, 5765], [features]: [20] });
+  assert.equal(released.type, 'consent'); assert.equal(released.label, 'Avada Cookie Bar, which releases other tags');
+  assert.equal(cause('meta', { [pixel]: ['https://cdn.cookielaw.org/scripttemplates/202611.1.0/otBannerSdk.js'], 'https://cdn.cookielaw.org/scripttemplates/202611.1.0/otBannerSdk.js': [12] }).label, 'OneTrust, which releases other tags');
+  // Here it only stands in front of the page's own code, or of the tag manager that also loads the bar.
+  assert.equal(cause('meta', { [pixel]: [bar, 747], [bar]: [features, 5762], [features]: [20] }).label, 'Script in the page\u2019s HTML, line 747');
+  const gtm = 'https://www.googletagmanager.com/gtm.js?id=GTM-ABC123'; assert.equal(cause('meta', { [pixel]: [bar, gtm, 12], [bar]: [gtm, 12], [gtm]: [12] }).label, 'Google Tag Manager, container GTM-ABC123');
+  // Shop and website systems have pixels of their own. An error monitor has none, and an unnamed script behind a helper leaves the question open.
+  assert.equal(cause('meta', { [pixel]: ['https://assets.squarespace.com/universal/scripts-compressed/common-1.js'], 'https://assets.squarespace.com/universal/scripts-compressed/common-1.js': [9] }).label, 'Squarespace, which loads other tags');
+  assert.equal(cause('meta', { [pixel]: ['https://browser.sentry-cdn.com/8/bundle.js'], 'https://browser.sentry-cdn.com/8/bundle.js': [9] }).type, 'unknown');
+  assert.equal(cause('meta', { [pixel]: [bar, ''], [bar]: [9] }).type, 'unknown');
+  // Shopify's list of app scripts: the app has to change, not the line in the page.
+  const html = `${'\n'.repeat(9)}(function() {\n  function asyncLoad() {\n    var urls = ["https:\\/\\/x.example"];\n    for (var i = 0; i < urls.length; i++) {\n      x.parentNode.insertBefore(s, x);\n`;
+  const app = cause('sharethis', { 'https://platform-api.sharethis.com/js/sharethis.js': [14] }, { html }); assert.equal(app.type, 'shopify-app'); assert.equal(app.key, 'platform-api.sharethis.com/js/sharethis.js'); assert.equal(app.label, 'Script of a Shopify app: sharethis.js');
+  assert.match(fixFor({ ...app, tags: ['sharethis'] }, { tags: [{ id: 'sharethis', name: 'ShareThis', accounts: [], cause: app }] }).steps[0], /^One of your apps adds ShareThis .* platform-api\.sharethis\.com\/js\/sharethis\.js\.$/);
+  // Three scripts wrap the browser's fetch. Behind them stands Snap's own script for Shopify, so what counts is who loaded that one.
+  const init = 'https://intg.snapchat.com/shopify/shopify-scevent-init.js?id=1'; const wrapped = ['https://assets.wrapper.example/v.js', 'https://cdn.shopify.com/extensions/0a1b/cart-analytics-48/assets/injector.js', 'https://sdk.wrapper.example/sdk.js', init];
+  assert.equal(cause('snap', { [init]: [14] }, { html, stack: wrapped }).label, 'Script of a Shopify app: shopify-scevent-init.js');
+  // Pandectes serves its file from the shop's own address. It's still a consent tool, and not a file of the shop.
+  const rules = `${page}cdn/shop/files/pandectes-rules.js?v=1`; assert.equal(cause('meta', { [pixel]: [rules, 9], [rules]: [9] }).label, 'Pandectes, which releases other tags');
+  assert.equal(cause('meta', { [pixel]: [rules, 1622], [rules]: [9] }).label, 'Script in the page\u2019s HTML, line 1622');
+  // Shopify can pass an app's file on from its own address. What counts is where the file comes from.
+  const passedOn = `https://cdn.shopify.com/proxy/${'3a'.repeat(32)}/s3-us-west-2.amazonaws.com/jsstore/a/ABC/reids.js?shop=x`;
+  assert.equal(cause('liveintent', { 'https://b-code.liadm.com/lc2.js': [passedOn, 14], [passedOn]: [14] }, { html }).label, 'Retention.com, which loads other tags'); assert.equal(identify(passedOn).vendor.id, 'retention');
+  // A tag's own frame is its own code. A web pixel's frame carries the pixel's number.
+  const frame = 'https://tr.snapchat.com/cm/i'; const visit = { url: page, finalUrl: page, sources: new Map(), requests: [{ url: page, type: 'Document' }, { url: frame, type: 'Document', initiator: at('https://sc-static.net/scevent.min.js') }, { url: 'https://sc-static.net/scevent.min.js', type: 'Script', initiator: at(77) }] };
+  assert.equal(causeOf({ url: 'https://tr.snapchat.com/p', type: 'Ping', initiator: at(frame) }, visit, { id: 'snap' }).label, 'Script in the page\u2019s HTML, line 77');
+  const box = `${page}web-pixels@c5/custom/web-pixel-99887766@10/sandbox/modern/`; assert.equal(causeOf({ url: 'https://tag.example/send', type: 'Image', initiator: at(box) }, { ...visit, requests: [...visit.requests, { url: box, type: 'Document', initiator: at(5) }] }, { id: 'pinterest' }).label, 'Shopify customer events, pixel 99887766');
+});
+test('every loader that is a helper has its own instructions', () => {
+  const plan = (cause) => fixFor({ ...cause, tags: ['meta'] }, { tags: [{ id: 'meta', name: 'Meta Pixel', accounts: [], cause }] });
+  const consent = plan({ type: 'consent', key: 'onetrust', label: 'OneTrust, which releases other tags' }); assert.equal(consent.title, 'Turn on the opt-out signal in OneTrust'); assert.match(consent.steps.join(' '), /holds Meta Pixel back and releases it\..*Global Privacy Control/);
+  const system = plan({ type: 'vendor', key: 'squarespace', label: 'Squarespace, which loads other tags' }); assert.equal(system.title, 'Change it inside Squarespace'); assert.doesNotMatch(system.steps.join(' '), /load Squarespace itself/);
+});
+test('a line in the page counts only if the page confirms it', () => {
+  const page = 'https://shop.example/'; const lines = ['<html>', '<script src="/js/shop.js?4"></script>', '<script>pixel code</script>', '<script async src="https://t.contentsquare.net/uxa/a1.js"></script>', '<p>', '</html>'];
+  const visit = (sources) => ({ url: page, finalUrl: page, sources: new Map(sources), requests: [{ url: page, type: 'Document' }] });
+  const read = (url, line, copies = [[page, lines.join('\n')]], from = page) => causeOf({ url, type: 'Image', initiator: { type: 'parser', url: from, lineNumber: line - 1 } }, visit(copies), { id: 'meta' });
+  // A tag sent this without leaving a trace, while Chrome stood at the end of the page.
+  assert.equal(read('https://www.facebook.com/tr/?id=1&ev=PageView', 6).label, 'Could not be traced');
+  // Chrome looks ahead for files, so it can name a line further up than the tag.
+  const ahead = read('https://t.contentsquare.net/uxa/a1.js', 2); assert.equal(ahead.line, 4); assert.match(ahead.snippet, /^<script async/); assert.equal(read(`${page}js/shop.js?4`, 1).line, 2);
+  // Without the HTML there is nothing to check against. With two different copies, no line of code is better than one from the wrong copy.
+  assert.equal(read('https://www.facebook.com/tr/?id=1', 6, []).line, 6);
+  const twice = read('https://www.facebook.com/tr/?id=1', 3, [[page, 'a\nb\nc'], [`${page}?currency=usd`, 'a\nb\nd']], `${page}?country=us`); assert.equal(twice.line, 3); assert.equal(twice.snippet, null);
+});
 test('a page that changes its own address is still the page', () => {
   const page = 'https://shop.example/'; const from = (url, line) => ({ stack: { callFrames: [{ url, lineNumber: line - 1, columnNumber: 0 }] } });
   const script = (url, initiator) => ({ url, type: 'Script', initiator });

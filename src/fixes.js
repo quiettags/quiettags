@@ -1,5 +1,6 @@
 // Turns "what loads it" into "what to change", in the words of the tool where the change is made.
 import { kindText } from './format.js';
+import { byId } from './vendors.js';
 
 export const SIGNAL_CHECK = 'navigator.globalPrivacyControl === true';
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -65,6 +66,11 @@ export function fixFor(cause, result) {
       ]);
     }
     case 'shopify-app':
+      if (cause.key.includes('/')) return plan(`Find the app that adds ${names}`, [
+        `One of your apps adds ${names} straight to your pages, outside Shopify’s own privacy controls. Its file is ${cause.key}.`,
+        'Look in the app’s settings for “consent”, “GPC” or “customer privacy”, and turn it on.',
+        'If there is no such setting, move the pixel to Settings, Customer events, where Shopify can apply the opt-out, or remove the app.',
+      ]);
       return plan(`Check the app “${cause.key}”`, [
         `This app adds ${names} straight to your pages, outside Shopify’s own privacy controls.`,
         'Look in the app’s settings for “consent”, “GPC” or “customer privacy”, and turn it on.',
@@ -81,7 +87,22 @@ export function fixFor(cause, result) {
         'Show a still image first, and load the player when a visitor presses play.',
         'For YouTube, use youtube-nocookie.com addresses for the player.',
       ]);
+    case 'consent': {
+      const tool = cause.label.replace(/,.*/, '');
+      return plan(`Turn on the opt-out signal in ${tool}`, [
+        `${tool} holds ${names} back and releases ${it}. So the setting is there, not in your page’s code.`,
+        'In its settings, look for “Global Privacy Control” or “GPC”, and turn it on for every US state you sell to.',
+        `Check the category of ${names} there. A tag in a category such as “necessary” runs even after an opt-out.`,
+        'Publish the change, then run this test again.',
+      ]);
+    }
     case 'vendor':
+      if (byId.get(cause.key)?.kind === 'platform') return plan(`Change it inside ${byId.get(cause.key).name}`, [
+        `${byId.get(cause.key).name} loads ${names} for you, through one of its own settings.`,
+        'Look there for tracking, marketing or pixels, and turn on the consent or privacy setting if it has one.',
+        `If it has none, take the pixel out there and load ${it} from your own code or tag manager, with a check for the opt-out signal.`,
+        'Run this test again.',
+      ], { code: wrap(names), codeLabel: 'JavaScript' });
       if (/^HubSpot/.test(cause.label)) return plan('Take the pixel out of HubSpot', [
         `HubSpot’s ads tool adds ${names} to every page that has HubSpot’s tracking code. That’s why you won’t find the pixel in your own code.`,
         'In HubSpot’s ads settings, remove the pixel.',

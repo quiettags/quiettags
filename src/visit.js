@@ -56,6 +56,7 @@ export async function visit(browser, options) {
   let nextAt = null;
   let main = null;
   let mainFrame = null;
+  let reloads = 0; // some shops load their own page again with ?currency=usd, and then that copy is the one that counts
 
   const send = (method, params, session = main, ms) => browser.send(method, params, session, ms);
   const quietly = (promise) => promise.catch(() => null);
@@ -122,7 +123,7 @@ export async function visit(browser, options) {
         hops.set(requestId, list);
         const frame = type === 'Document' && frameId !== mainFrame;
         if (type === 'Script' || frame) pending.set(requestId, { url: request.url, since: Date.now(), sessionId, frameId, frame });
-        if (/\/(gtm\.js|utag\.js)\b/.test(request.url) || (type === 'Document' && list.length === 1 && wanted.size === 0)) wanted.set(requestId, { sessionId, document: type === 'Document' });
+        if (/\/(gtm\.js|utag\.js)\b/.test(request.url) || (type === 'Document' && list.length === 1 && (wanted.size === 0 || (frameId === mainFrame && ++reloads < 5)))) wanted.set(requestId, { sessionId, document: type === 'Document' });
         lastActivity = Date.now();
         break;
       }
